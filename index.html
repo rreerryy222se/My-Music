@@ -376,11 +376,9 @@ function restorePlayerSettings(){
   if(typeof s.volume==='number')$('volume').value=s.volume;
   if(s.mode&&['order','repeat-one','repeat-all','shuffle'].includes(s.mode))$('mode').value=s.mode;
   if(s.rate)$('rate').value=s.rate;
-  // 볼륨 적용
   const v=parseFloat($('volume').value);
   for(const el of [$('audio'),$('video')])el.volume=v;
   $('mute').textContent=v===0?'🔇':(v<0.5?'🔉':'🔊');
-  // 이어듣기 후보 저장 (자동재생은 금지되므로 배너로 제안)
   if(s.trackId!=null){
    const t=tracks.find(x=>x.id===s.trackId);
    if(t){
@@ -430,8 +428,14 @@ async function loadAll(){
  }
 }
 function trackBlob(t){
- if(t.data instanceof ArrayBuffer)return new Blob([t.data],{type:t.type||'application/octet-stream'});
- if(t.data instanceof Uint8Array)return new Blob([t.data],{type:t.type||'application/octet-stream'});
+ let type = t.type || 'application/octet-stream';
+ // ✅ video/* 를 audio/* 로 변환해서 <audio>가 확실히 처리하게 함
+ if(type.startsWith('video/')) type = type.replace('video/', 'audio/');
+ if(!type || type === 'application/octet-stream'){
+  type = isVideo(t) ? 'audio/mp4' : 'audio/mpeg';
+ }
+ if(t.data instanceof ArrayBuffer)return new Blob([t.data],{type});
+ if(t.data instanceof Uint8Array)return new Blob([t.data],{type});
  if(t.blob instanceof Blob)return t.blob;
  return null;
 }
@@ -712,7 +716,6 @@ async function addFiles(files){
  const arr=[...(files||[])];if(!arr.length)return;
  await requestPersistentStorage();
 
- // 보안 컨텍스트 확인
  if(!window.isSecureContext){
   alert('보안 컨텍스트(HTTPS 또는 localhost)가 아니면 저장이 제한될 수 있습니다.\n현재: '+location.origin);
  }
@@ -741,7 +744,7 @@ async function addFiles(files){
   if(!type||type==='application/octet-stream')type=guessType(name);
 
   try{
-   const buf=await file.arrayBuffer(); // ✅ ArrayBuffer로 저장 (호환성 ↑)
+   const buf=await file.arrayBuffer();
    await putTrackRecord({
     name, type, size, data:buf,
     addedAt:Date.now(), fav:false, hash
@@ -769,7 +772,6 @@ async function addFiles(files){
    +(failReasons.length>5?'\n... 외 '+(failReasons.length-5)+'개':''));
  }
 
- // 저장 후 DB 개수 대조
  try{
   const rows=await getAllTracks();
   if(rows.length!==tracks.length){
@@ -809,16 +811,15 @@ function playId(id,context,resumeTime){
  const blob=trackBlob(t);
  if(!blob){say('파일 데이터가 손상되었습니다');return}
 
- // ✅ 요소 재사용: stopMedia로 파괴하지 않고 src만 교체
  if(current>=0&&tracks[current]&&tracks[current].id===id&&activeMedia){
   if(resumeTime!=null&&isFinite(resumeTime))activeMedia.currentTime=resumeTime;
   activeMedia.play().catch(()=>{});
   return;
  }
 
- // 곡 전환: 이전 요소만 정리 (activeMedia가 아니라 상대 요소)
- const el=isVideo(t)?$('video'):$('audio');
- const other=isVideo(t)?$('audio'):$('video');
+ // ✅ MP4도 <audio>로 재생 (백그라운드 유지)
+ const el=$('audio');
+ const other=$('video');
  try{other.pause();other.removeAttribute('src');other.load()}catch(_){}
  if(objectUrl){try{URL.revokeObjectURL(objectUrl)}catch(_){}objectUrl=null}
 
@@ -833,14 +834,13 @@ function playId(id,context,resumeTime){
  }catch(e){say('파일 열기 실패: '+(e.message||e));return}
 
  $('nowTitle').textContent=safeStr(t.name);
- $('nowType').textContent=isVideo(t)?'동영상 파일 · 소리만 재생':'음악 파일';
+ $('nowType').textContent=isVideo(t)?'동영상 파일 · 소리만 재생 (백그라운드 지원)':'음악 파일';
  $('play').textContent='⏸ 일시정지';
  $('miniTitle').textContent=safeStr(t.name);
  $('miniPlayer').classList.add('show');
  $('miniPlay').textContent='⏸';
  render();
 
- // Media Session 완전 활성화
  if('mediaSession' in navigator){
   try{
    navigator.mediaSession.metadata=new MediaMetadata({
@@ -882,7 +882,6 @@ function playId(id,context,resumeTime){
   try{el.currentTime=resumeTime}catch(_){}
  }
 
- // ✅ 제스처 컨텍스트 안에서 즉시 play()
  const playPromise=el.play();
  if(playPromise&&playPromise.catch){
   playPromise.catch(e=>{
@@ -988,12 +987,7 @@ for(const id of ['audio','video']){
  const el=$(id);
  el.addEventListener('timeupdate',updateProgress);
  el.addEventListener('progress',updateProgress);
- el.addEventListener('loadedmetadata',()=>{
-  updateProgress();
-  if(pendingResume&&activeMedia===el){
-   // 이어듣기 위치는 loadedmetadata 후 적용되므로 여기선 생략
-  }
- });
+ el.addEventListener('loadedmetadata',()=>{updateProgress()});
  el.addEventListener('durationchange',updateProgress);
  el.addEventListener('ended',()=>{
   releaseWakeLock();
