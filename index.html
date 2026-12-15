@@ -1,0 +1,1122 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>MY MUSIC</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root[data-theme="dark"]{
+  --bg:#0b1020; --fg:#f5f7ff; --panel:#151e33; --panel2:#283451;
+  --border:#293653; --border2:#26314a; --muted:#aab3c8; --muted2:#9eabc5;
+  --accent:#6558e8; --accent2:#8a7dff; --danger:#522b3a;
+  --trackbg:#182541; --inputbg:#151e33; --inputborder:#35415e;
+  --tabbg:#1c2740; --tabborder:#2c3a5c; --tabfg:#cdd6ea;
+  --progressbg:#243350; --buffer:#3b4b70;
+}
+:root[data-theme="light"]{
+  --bg:#f4f6fb; --fg:#111827; --panel:#ffffff; --panel2:#e8ecf5;
+  --border:#d7ddea; --border2:#e5e9f2; --muted:#5b6577; --muted2:#6b7280;
+  --accent:#5b4ee0; --accent2:#7a6ef5; --danger:#c0392b;
+  --trackbg:#eef1fa; --inputbg:#ffffff; --inputborder:#c9d1e0;
+  --tabbg:#e8ecf5; --tabborder:#d0d7e6; --tabfg:#374151;
+  --progressbg:#dfe4ef; --buffer:#c2cade;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);padding:20px 16px 130px;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;transition:background .2s,color .2s}
+main{max-width:650px;margin:auto;position:relative}
+h1{font-size:28px;margin:8px 0 4px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0}
+button,.filelabel{border:0;border-radius:12px;padding:12px 15px;background:var(--panel2);color:var(--fg);font-size:14px;font-weight:650;cursor:pointer}
+.primary{background:var(--accent);color:#fff}
+.danger{background:var(--danger);color:#fff}
+input[type=file]{display:none}
+input[type=search],input[type=text]{width:100%;padding:14px;border:1px solid var(--inputborder);border-radius:12px;background:var(--inputbg);color:var(--fg);font-size:16px}
+.now{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:17px;margin:16px 0}
+#nowTitle{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+#nowType{font-size:12px;color:var(--muted2);margin-top:4px}
+.controls{display:flex;gap:10px;align-items:center;margin-top:14px}
+.controls button{flex:1}
+#play{background:var(--accent);color:#fff;font-size:16px}
+#status{font-size:13px;color:var(--muted);min-height:20px;margin:12px 2px;white-space:pre-line}
+ul{list-style:none;padding:0;margin:12px 0}
+li{display:flex;align-items:center;gap:8px;padding:12px 9px;border-bottom:1px solid var(--border2)}
+.track{flex:1;min-width:0;cursor:pointer}
+.track strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.track small{color:var(--muted2)}
+li.active{background:var(--trackbg);border-radius:12px}
+.smallbtn{padding:8px 10px;font-size:12px}
+.note{color:var(--muted2);font-size:12px;line-height:1.6;margin-top:24px}
+#audio,#video{display:none}
+.progress-wrap{margin-top:14px}
+.time-row{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.progress{position:relative;height:8px;background:var(--progressbg);border-radius:999px;cursor:pointer;touch-action:none;overflow:hidden}
+.progress .buffer{position:absolute;left:0;top:0;bottom:0;background:var(--buffer);width:0;pointer-events:none}
+.progress .fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;pointer-events:none}
+.progress .thumb{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);left:0;pointer-events:none;box-shadow:0 0 0 3px rgba(101,88,232,.4);transition:transform .1s}
+.progress:hover .thumb{transform:translate(-50%,-50%) scale(1.15)}
+.row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.vol-wrap{display:flex;align-items:center;gap:8px;flex:1;min-width:160px}
+input[type=range]{flex:1;accent-color:var(--accent);height:24px}
+select{background:var(--panel2);color:var(--fg);border:0;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:650}
+.iconbtn{padding:8px 10px;font-size:15px}
+body.dragover{outline:3px dashed var(--accent);outline-offset:-10px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;margin-top:8px}
+.tab{flex:0 0 auto;padding:9px 14px;border-radius:999px;background:var(--tabbg);border:1px solid var(--tabborder);color:var(--tabfg);font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap}
+.tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.pl-header{display:flex;gap:8px;align-items:center;margin:10px 0 4px}
+.pl-header input{flex:1;padding:10px 12px;font-size:14px}
+.pl-title{font-size:16px;font-weight:700;margin:14px 0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pl-empty{color:var(--muted2);font-size:13px;padding:14px 4px;display:block}
+.theme-toggle{position:absolute;top:18px;right:16px;background:var(--panel2);padding:8px 12px;font-size:13px}
+.checkbox{width:20px;height:20px;accent-color:var(--accent);cursor:pointer;flex:0 0 auto}
+.heart{background:none;padding:6px 8px;font-size:16px;color:var(--muted2);border-radius:8px}
+.heart.on{color:#ff4d6d}
+
+/* ==== 미니 플레이어 ==== */
+#miniPlayer{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;
+  background:var(--panel);border-top:1px solid var(--border);
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  display:none;align-items:center;gap:10px;
+  box-shadow:0 -4px 20px rgba(0,0,0,.3);
+}
+#miniPlayer.show{display:flex}
+#miniTitle{flex:1;font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#miniBar{position:absolute;left:0;top:0;height:3px;background:var(--accent);width:0;transition:width .1s linear}
+#miniPlay{background:var(--accent);color:#fff;padding:8px 14px}
+
+/* ==== 이어듣기 배너 ==== */
+#resumeBanner{
+  display:none;position:fixed;left:12px;right:12px;bottom:70px;z-index:60;
+  background:var(--panel2);border:1px solid var(--border);border-radius:14px;
+  padding:12px 14px;align-items:center;gap:10px;
+  box-shadow:0 6px 24px rgba(0,0,0,.4);
+}
+#resumeBanner.show{display:flex}
+#resumeBanner .txt{flex:1;font-size:13px;min-width:0}
+#resumeBanner .txt strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#resumeBanner button{padding:8px 12px;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<button class="theme-toggle" id="themeToggle" title="테마 전환">🌙 다크</button>
+<h1>MY MUSIC</h1>
+<p class="sub">내 파일로 만드는 개인 음악 플레이어</p>
+
+<div class="actions">
+  <label class="filelabel primary" for="picker">＋ 파일 추가</label>
+  <input id="picker" type="file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.mp4,.m4v,.webm,.3gp,.mov" multiple>
+  <label class="filelabel" for="folderPicker">📁 폴더 추가</label>
+  <input id="folderPicker" type="file" webkitdirectory multiple>
+  <button id="refresh">새로고침</button>
+</div>
+
+<div class="now">
+  <div id="nowTitle">재생할 파일을 선택하세요</div>
+  <div id="nowType">음악과 동영상의 소리만 재생합니다</div>
+  <div class="progress-wrap">
+    <div class="time-row"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
+    <div class="progress" id="progress">
+      <div class="buffer" id="buffer"></div>
+      <div class="fill" id="fill"></div>
+      <div class="thumb" id="thumb"></div>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="prev">⏮ 이전</button>
+    <button id="play">▶ 재생</button>
+    <button id="next">다음 ⏭</button>
+  </div>
+  <div class="row">
+    <div class="vol-wrap">
+      <button id="mute" class="iconbtn" title="음소거">🔊</button>
+      <input id="volume" type="range" min="0" max="1" step="0.01" value="1">
+    </div>
+    <select id="mode" title="재생 모드">
+      <option value="order">순차 재생</option>
+      <option value="repeat-one">한 곡 반복</option>
+      <option value="repeat-all">전체 반복</option>
+      <option value="shuffle">셔플</option>
+    </select>
+    <select id="rate" title="재생 속도">
+      <option value="0.75">0.75x</option>
+      <option value="1" selected>1x</option>
+      <option value="1.25">1.25x</option>
+      <option value="1.5">1.5x</option>
+      <option value="2">2x</option>
+    </select>
+  </div>
+</div>
+
+<div class="tabs" id="tabs"></div>
+<div class="pl-header">
+  <input id="newPlName" type="text" placeholder="새 플레이리스트 이름">
+  <button id="addPl">＋ 만들기</button>
+</div>
+
+<input id="search" type="search" placeholder="곡 이름 검색">
+<div id="status" role="status">저장된 파일을 불러오는 중…</div>
+
+<div id="libraryView">
+  <div class="actions">
+    <button id="selectModeBtn">☑️ 일괄 선택</button>
+    <button id="selectAllBtn" style="display:none">전체 선택</button>
+    <button id="bulkAddBtn" style="display:none">선택 → 플레이리스트</button>
+    <button id="bulkDelBtn" style="display:none" class="danger">선택 삭제</button>
+  </div>
+  <ul id="list"></ul>
+</div>
+
+<div id="plView" style="display:none">
+  <div class="pl-title">
+    <span id="plTitle">플레이리스트</span>
+    <button id="plRename" class="smallbtn">이름 변경</button>
+    <button id="plDelete" class="smallbtn danger">플레이리스트 삭제</button>
+  </div>
+  <ul id="plList"></ul>
+</div>
+
+<div class="actions">
+  <button id="clear" class="danger">저장된 파일 전체 삭제</button>
+</div>
+<p class="note">
+단축키: Space 재생/일시정지 · ←/→ 5초 이동 · ↑/↓ 볼륨 · M 음소거<br>
+가져온 파일은 이 브라우저의 기기 내 저장공간에 보관됩니다. 브라우저 데이터 삭제, 저장공간 정리 또는 시크릿 모드 사용 시 파일이 사라질 수 있습니다. 동영상은 화면 없이 소리만 재생합니다.<br>
+<b>백그라운드 재생 팁:</b> 홈 화면에 추가(PWA 설치)하고, 안드로이드 설정에서 크롬을 배터리 최적화 예외로 지정하세요.
+</p>
+
+<audio id="audio" preload="auto" playsinline></audio>
+<video id="video" playsinline preload="auto"></video>
+</main>
+
+<div id="miniPlayer">
+  <div id="miniBar"></div>
+  <div id="miniTitle">재생 중 아님</div>
+  <button id="miniPlay">▶</button>
+</div>
+
+<div id="resumeBanner">
+  <div class="txt">
+    <strong id="resumeTitle">이어듣기</strong>
+    <span id="resumeTime" style="color:var(--muted2);font-size:12px"></span>
+  </div>
+  <button id="resumeYes" class="primary">이어듣기</button>
+  <button id="resumeNo">무시</button>
+</div>
+
+<script>
+(() => {
+'use strict';
+const DB_NAME='my_music_library_v3', DB_VERSION=1, STORE='tracks';
+const PL_KEY='my_music_playlists_v1', THEME_KEY='my_music_theme';
+const STATE_KEY='my_music_player_state_v1';
+const $=id=>document.getElementById(id);
+const safeStr=v=>(v==null?'':String(v));
+
+let db=null, tracks=[], playlists=[], current=-1;
+let objectUrl=null, activeMedia=null, isSeeking=false;
+let activeTab='library', playingContext='library';
+let selectMode=false, selectedIds=new Set();
+let wakeLock=null;
+let pendingResume=null;
+
+/* ========== 유틸 ========== */
+function say(m){try{$('status').textContent=safeStr(m)}catch(_){}}
+function fmtTime(s){s=Number(s);if(!isFinite(s)||s<0)return '0:00';s=Math.floor(s);const m=Math.floor(s/60),ss=s%60;return m+':'+String(ss).padStart(2,'0')}
+function formatSize(n){n=Number(n)||0;if(!n)return '';return n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB'}
+function isVideo(t){return safeStr(t.type).startsWith('video/')||/\.(mp4|m4v|webm|3gp|mov|mkv)$/i.test(safeStr(t.name))}
+function fileHash(name,size){return (safeStr(name)+'|'+Number(size||0)).toLowerCase()}
+function guessType(name){
+ if(/\.mp4$/i.test(name))return 'video/mp4';
+ if(/\.m4v$/i.test(name))return 'video/mp4';
+ if(/\.webm$/i.test(name))return 'video/webm';
+ if(/\.mov$/i.test(name))return 'video/quicktime';
+ if(/\.mkv$/i.test(name))return 'video/x-matroska';
+ if(/\.3gp$/i.test(name))return 'video/3gpp';
+ if(/\.mp3$/i.test(name))return 'audio/mpeg';
+ if(/\.m4a$/i.test(name))return 'audio/mp4';
+ if(/\.aac$/i.test(name))return 'audio/aac';
+ if(/\.wav$/i.test(name))return 'audio/wav';
+ if(/\.ogg$/i.test(name)||/\.oga$/i.test(name))return 'audio/ogg';
+ if(/\.opus$/i.test(name))return 'audio/opus';
+ if(/\.flac$/i.test(name))return 'audio/flac';
+ return 'audio/mpeg';
+}
+
+/* ========== Wake Lock ========== */
+async function requestWakeLock(){
+ if(!('wakeLock' in navigator))return;
+ try{
+  wakeLock=await navigator.wakeLock.request('screen');
+  wakeLock.addEventListener('release',()=>{wakeLock=null});
+ }catch(e){console.warn('Wake Lock 실패:',e)}
+}
+function releaseWakeLock(){
+ if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}
+}
+
+/* ========== 저장소 ========== */
+async function requestPersistentStorage(){
+ if(navigator.storage&&navigator.storage.persist){
+  try{await navigator.storage.persist()}catch(e){console.warn(e)}
+ }
+}
+async function getStorageInfo(){
+ if(!navigator.storage||!navigator.storage.estimate)return null;
+ try{const {usage,quota}=await navigator.storage.estimate();return {usage:usage||0,quota:quota||0}}
+ catch(e){return null}
+}
+async function checkSpaceFor(fileSize){
+ const info=await getStorageInfo();
+ if(!info||!info.quota)return true;
+ const remaining=info.quota-info.usage;
+ return fileSize < remaining*0.9;
+}
+
+/* ========== 테마 ========== */
+function applyTheme(th){
+ document.documentElement.setAttribute('data-theme',th);
+ $('themeToggle').textContent=th==='dark'?'🌙 다크':'☀️ 라이트';
+ try{localStorage.setItem(THEME_KEY,th)}catch(_){}
+}
+(function initTheme(){
+ let th='dark';
+ try{const s=localStorage.getItem(THEME_KEY);if(s==='light'||s==='dark')th=s}catch(_){}
+ applyTheme(th);
+ $('themeToggle').onclick=()=>{
+  const cur=document.documentElement.getAttribute('data-theme');
+  applyTheme(cur==='dark'?'light':'dark');
+ };
+})();
+
+/* ========== IndexedDB ========== */
+function openDB(){return new Promise((resolve,reject)=>{
+ if(!('indexedDB' in window)){reject(new Error('IndexedDB 없음'));return}
+ let req;try{req=indexedDB.open(DB_NAME,DB_VERSION)}catch(e){reject(e);return}
+ req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id',autoIncrement:true})};
+ req.onsuccess=()=>resolve(req.result);
+ req.onerror=()=>reject(req.error||new Error('열기 실패'));
+ req.onblocked=()=>reject(new Error('다른 탭에서 저장소 사용 중. 다른 플레이어 탭을 닫아주세요.'));
+})}
+function getAllTracks(){return new Promise((resolve,reject)=>{
+ try{const t=db.transaction(STORE,'readonly');const r=t.objectStore(STORE).getAll();
+  r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);
+ }catch(e){reject(e)}
+})}
+function putTrackRecord(rec){return new Promise((resolve,reject)=>{
+ try{const t=db.transaction(STORE,'readwrite');t.objectStore(STORE).put(rec);
+  t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||new Error('tx aborted'));
+ }catch(e){reject(e)}
+})}
+function updateTrackRecord(id,updater){return new Promise((resolve,reject)=>{
+ try{const t=db.transaction(STORE,'readwrite');const s=t.objectStore(STORE);const r=s.get(id);
+  r.onsuccess=()=>{const rec=r.result;if(rec){updater(rec);s.put(rec)}};
+  t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error);
+ }catch(e){reject(e)}
+})}
+function deleteTrackRecord(id){return new Promise((resolve,reject)=>{
+ try{const t=db.transaction(STORE,'readwrite');t.objectStore(STORE).delete(id);
+  t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error);
+ }catch(e){reject(e)}
+})}
+function clearTracks(){return new Promise((resolve,reject)=>{
+ try{const t=db.transaction(STORE,'readwrite');t.objectStore(STORE).clear();
+  t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error);
+ }catch(e){reject(e)}
+})}
+
+/* ========== 플레이리스트 localStorage ========== */
+function loadPlaylistsFromLS(){
+ try{
+  const raw=localStorage.getItem(PL_KEY);
+  playlists=raw?JSON.parse(raw):[];
+  if(!Array.isArray(playlists))playlists=[];
+  playlists=playlists.filter(p=>p&&typeof p==='object').map(p=>({
+   id:p.id!=null?p.id:('pl_'+Math.random().toString(36).slice(2,10)),
+   name:safeStr(p.name)||'이름 없음',
+   trackIds:Array.isArray(p.trackIds)?p.trackIds.filter(x=>x!=null):[],
+   createdAt:Number(p.createdAt)||0
+  })).sort((a,b)=>a.createdAt-b.createdAt);
+ }catch(_){playlists=[]}
+}
+function savePlaylistsToLS(){try{localStorage.setItem(PL_KEY,JSON.stringify(playlists))}catch(e){say('플레이리스트 저장 실패')}}
+
+/* ========== 재생 상태 자동 저장/복원 ========== */
+let stateSaveTimer=null;
+function savePlayerState(){
+ if(!activeMedia||current<0||!tracks[current])return;
+ try{
+  localStorage.setItem(STATE_KEY,JSON.stringify({
+   trackId: tracks[current].id,
+   currentTime: Number(activeMedia.currentTime)||0,
+   volume: parseFloat($('volume').value)||1,
+   mode: $('mode').value,
+   rate: $('rate').value,
+   playingContext,
+   savedAt: Date.now()
+  }));
+ }catch(_){}
+}
+function startStateAutoSave(){
+ if(stateSaveTimer)clearInterval(stateSaveTimer);
+ stateSaveTimer=setInterval(()=>{
+  if(activeMedia&&!activeMedia.paused)savePlayerState();
+ },5000);
+}
+function restorePlayerSettings(){
+ try{
+  const raw=localStorage.getItem(STATE_KEY);
+  if(!raw)return;
+  const s=JSON.parse(raw);
+  if(!s||typeof s!=='object')return;
+  if(typeof s.volume==='number')$('volume').value=s.volume;
+  if(s.mode&&['order','repeat-one','repeat-all','shuffle'].includes(s.mode))$('mode').value=s.mode;
+  if(s.rate)$('rate').value=s.rate;
+  // 볼륨 적용
+  const v=parseFloat($('volume').value);
+  for(const el of [$('audio'),$('video')])el.volume=v;
+  $('mute').textContent=v===0?'🔇':(v<0.5?'🔉':'🔊');
+  // 이어듣기 후보 저장 (자동재생은 금지되므로 배너로 제안)
+  if(s.trackId!=null){
+   const t=tracks.find(x=>x.id===s.trackId);
+   if(t){
+    pendingResume={trackId:t.id,time:Number(s.currentTime)||0,context:s.playingContext||'library'};
+    $('resumeTitle').textContent=t.name;
+    $('resumeTime').textContent='마지막 위치 '+fmtTime(pendingResume.time);
+    $('resumeBanner').classList.add('show');
+   }
+  }
+ }catch(_){}
+}
+$('resumeYes').onclick=()=>{
+ if(!pendingResume)return;
+ const {trackId,time,context}=pendingResume;
+ $('resumeBanner').classList.remove('show');
+ pendingResume=null;
+ playId(trackId,context||'library',time);
+};
+$('resumeNo').onclick=()=>{
+ $('resumeBanner').classList.remove('show');
+ pendingResume=null;
+};
+
+/* ========== 전체 로드 ========== */
+async function loadAll(){
+ loadPlaylistsFromLS();
+ let trackErr=null;
+ try{
+  const rows=await getAllTracks();
+  tracks=rows.filter(t=>t&&typeof t==='object').map(t=>({
+   id:t.id, name:safeStr(t.name)||'이름 없음', type:safeStr(t.type),
+   size:Number(t.size)||0, data:t.data, blob:t.blob, fav:!!t.fav,
+   addedAt:Number(t.addedAt)||0, hash:t.hash||''
+  })).filter(t=>t.data instanceof ArrayBuffer||t.data instanceof Uint8Array||t.blob instanceof Blob)
+   .sort((a,b)=>safeStr(a.name).localeCompare(safeStr(b.name),'ko'));
+ }catch(e){trackErr=e;tracks=[]}
+ renderTabs();render();
+ if(trackErr)say('불러오기 실패: '+(trackErr.message||trackErr));
+ else{
+  const info=await getStorageInfo();
+  let extra='';
+  if(info){
+   const fmt=b=>b<1048576?(b/1024).toFixed(0)+'KB':(b/1048576).toFixed(1)+'MB';
+   extra=' · 저장소 '+fmt(info.usage)+'/'+fmt(info.quota);
+  }
+  say(`저장된 파일 ${tracks.length}개 · 플레이리스트 ${playlists.length}개${extra}`);
+ }
+}
+function trackBlob(t){
+ if(t.data instanceof ArrayBuffer)return new Blob([t.data],{type:t.type||'application/octet-stream'});
+ if(t.data instanceof Uint8Array)return new Blob([t.data],{type:t.type||'application/octet-stream'});
+ if(t.blob instanceof Blob)return t.blob;
+ return null;
+}
+
+/* ========== 탭 ========== */
+function renderTabs(){
+ const box=$('tabs');box.replaceChildren();
+ const lib=document.createElement('div');
+ lib.className='tab'+(activeTab==='library'?' active':'');
+ lib.textContent='전체 ('+tracks.length+')';
+ lib.onclick=()=>{activeTab='library';selectMode=false;selectedIds.clear();renderTabs();render()};
+ box.append(lib);
+
+ const favCount=tracks.filter(t=>t.fav).length;
+ const favTab=document.createElement('div');
+ favTab.className='tab'+(activeTab==='fav'?' active':'');
+ favTab.textContent='❤️ 즐겨찾기 ('+favCount+')';
+ favTab.onclick=()=>{activeTab='fav';selectMode=false;selectedIds.clear();renderTabs();render()};
+ box.append(favTab);
+
+ for(const pl of playlists){
+  const el=document.createElement('div');
+  el.className='tab'+(activeTab===pl.id?' active':'');
+  el.textContent=safeStr(pl.name)+' ('+(pl.trackIds||[]).length+')';
+  el.onclick=()=>{activeTab=pl.id;selectMode=false;selectedIds.clear();renderTabs();render()};
+  box.append(el);
+ }
+}
+
+/* ========== 렌더 ========== */
+function render(){
+ const q=safeStr($('search').value).trim().toLocaleLowerCase();
+ if(activeTab==='library'||activeTab==='fav'){
+  $('libraryView').style.display='';$('plView').style.display='none';
+  renderLibraryView(q);
+ }else{
+  $('libraryView').style.display='none';$('plView').style.display='';
+  renderPlaylistView(q);
+ }
+ updateSelectUI();
+}
+function renderLibraryView(q){
+ const list=$('list');list.replaceChildren();
+ let source=tracks;
+ if(activeTab==='fav')source=source.filter(t=>t.fav);
+ const filtered=source.filter(t=>safeStr(t.name).toLocaleLowerCase().includes(q));
+ if(!filtered.length){
+  const li=document.createElement('li');
+  li.textContent=(activeTab==='fav'?'즐겨찾기한 곡이 없습니다.':(tracks.length?'검색 결과가 없습니다.':'아직 추가된 파일이 없습니다.'));
+  list.append(li);return;
+ }
+ for(const t of filtered){
+  const li=document.createElement('li');
+  if(current>=0&&tracks[current]&&tracks[current].id===t.id)li.classList.add('active');
+
+  if(selectMode){
+   const cb=document.createElement('input');cb.type='checkbox';cb.className='checkbox';
+   cb.checked=selectedIds.has(t.id);
+   cb.onchange=()=>{cb.checked?selectedIds.add(t.id):selectedIds.delete(t.id);updateSelectUI()};
+   cb.onclick=e=>e.stopPropagation();
+   li.append(cb);
+  }
+  const main=document.createElement('div');main.className='track';main.tabIndex=0;
+  const title=document.createElement('strong');title.textContent=safeStr(t.name);
+  const meta=document.createElement('small');
+  meta.textContent=(isVideo(t)?'동영상 · 소리만':'음악')+' · '+formatSize(t.size);
+  main.append(title,meta);
+  main.onclick=()=>{if(!selectMode)playId(t.id,activeTab==='fav'?'fav':activeTab)};
+  main.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!selectMode)playId(t.id,activeTab==='fav'?'fav':activeTab)}};
+
+  const heart=document.createElement('button');
+  heart.className='heart'+(t.fav?' on':'');heart.textContent=t.fav?'❤️':'🤍';heart.title='즐겨찾기';
+  heart.onclick=e=>{e.stopPropagation();toggleFav(t.id)};
+
+  const add=document.createElement('button');add.className='smallbtn';add.textContent='＋';add.title='플레이리스트에 추가';
+  add.onclick=e=>{e.stopPropagation();openAddToPlaylist(t.id)};
+
+  const ren=document.createElement('button');ren.className='smallbtn';ren.textContent='이름';
+  ren.onclick=e=>{e.stopPropagation();renameTrack(t.id)};
+
+  const del=document.createElement('button');del.className='smallbtn';del.textContent='삭제';
+  del.onclick=e=>{e.stopPropagation();removeTrack(t.id)};
+
+  li.append(main,heart,add,ren,del);
+  list.append(li);
+ }
+ const activeLi=list.querySelector('li.active');
+ if(activeLi&&activeLi.scrollIntoView)activeLi.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function renderPlaylistView(q){
+ const pl=playlists.find(p=>String(p.id)===String(activeTab));
+ if(!pl){activeTab='library';renderTabs();render();return}
+ $('plTitle').textContent=safeStr(pl.name);
+ const list=$('plList');list.replaceChildren();
+ const items=(pl.trackIds||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean)
+  .filter(t=>safeStr(t.name).toLocaleLowerCase().includes(q));
+ if(!items.length){
+  const li=document.createElement('li');li.className='pl-empty';
+  li.textContent='이 플레이리스트에 곡이 없습니다. 전체 라이브러리에서 ＋로 추가하세요.';list.append(li);return;
+ }
+ items.forEach((t,idx)=>{
+  const li=document.createElement('li');
+  if(current>=0&&tracks[current]&&tracks[current].id===t.id)li.classList.add('active');
+  const main=document.createElement('div');main.className='track';main.tabIndex=0;
+  const title=document.createElement('strong');title.textContent=safeStr(t.name);
+  const meta=document.createElement('small');
+  meta.textContent=(isVideo(t)?'동영상 · 소리만':'음악')+' · '+formatSize(t.size);
+  main.append(title,meta);
+  main.onclick=()=>playId(t.id,pl.id);
+  main.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();playId(t.id,pl.id)}};
+
+  const up=document.createElement('button');up.className='smallbtn';up.textContent='↑';up.title='위로';
+  up.disabled=idx===0;up.onclick=e=>{e.stopPropagation();moveInPlaylist(pl.id,idx,-1)};
+  const down=document.createElement('button');down.className='smallbtn';down.textContent='↓';down.title='아래로';
+  down.disabled=idx===items.length-1;down.onclick=e=>{e.stopPropagation();moveInPlaylist(pl.id,idx,1)};
+
+  const rem=document.createElement('button');rem.className='smallbtn';rem.textContent='빼기';
+  rem.onclick=e=>{e.stopPropagation();removeFromPlaylist(pl.id,t.id)};
+
+  li.append(main,up,down,rem);
+  list.append(li);
+ });
+}
+
+/* ========== 플레이리스트 ========== */
+function newPlId(){return 'pl_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8)}
+function createPlaylist(name){
+ name=safeStr(name).trim();if(!name){say('이름을 입력하세요');return null}
+ const pl={id:newPlId(),name,trackIds:[],createdAt:Date.now()};
+ playlists.push(pl);savePlaylistsToLS();renderTabs();
+ say('플레이리스트 "'+name+'" 생성됨');return pl;
+}
+function openAddToPlaylist(trackId){
+ if(!playlists.length){
+  const n=prompt('플레이리스트가 없습니다. 새로 만들 이름:');
+  if(!n)return;
+  const pl=createPlaylist(n);if(pl)addToPlaylist(pl.id,trackId);return;
+ }
+ const names=playlists.map((p,i)=>`${i+1}. ${safeStr(p.name)}`).join('\n');
+ const ans=prompt('추가할 플레이리스트 번호:\n'+names,'1');
+ if(!ans)return;
+ const idx=parseInt(ans,10)-1;
+ if(isNaN(idx)||!playlists[idx]){say('잘못된 번호');return}
+ addToPlaylist(playlists[idx].id,trackId);
+}
+function addToPlaylist(plId,trackId){
+ const pl=playlists.find(p=>String(p.id)===String(plId));if(!pl)return;
+ pl.trackIds=Array.isArray(pl.trackIds)?pl.trackIds:[];
+ if(pl.trackIds.includes(trackId)){say('이미 있습니다');return}
+ pl.trackIds.push(trackId);savePlaylistsToLS();renderTabs();render();
+}
+function removeFromPlaylist(plId,trackId){
+ const pl=playlists.find(p=>String(p.id)===String(plId));if(!pl)return;
+ pl.trackIds=(pl.trackIds||[]).filter(x=>x!==trackId);
+ savePlaylistsToLS();renderTabs();render();
+}
+function moveInPlaylist(plId,idx,dir){
+ const pl=playlists.find(p=>String(p.id)===String(plId));if(!pl)return;
+ const ids=pl.trackIds||[];const ni=idx+dir;
+ if(ni<0||ni>=ids.length)return;
+ [ids[idx],ids[ni]]=[ids[ni],ids[idx]];
+ savePlaylistsToLS();render();
+}
+function renamePlaylist(plId){
+ const pl=playlists.find(p=>String(p.id)===String(plId));if(!pl)return;
+ const n=safeStr(prompt('플레이리스트 이름',safeStr(pl.name))).trim();
+ if(!n||n===pl.name)return;
+ pl.name=n;savePlaylistsToLS();renderTabs();render();
+}
+function deletePlaylist(plId){
+ if(!confirm('이 플레이리스트를 삭제할까요?'))return;
+ playlists=playlists.filter(p=>String(p.id)!==String(plId));
+ if(String(activeTab)===String(plId))activeTab='library';
+ if(String(playingContext)===String(plId))playingContext='library';
+ savePlaylistsToLS();renderTabs();render();
+}
+
+/* ========== 즐겨찾기 ========== */
+async function toggleFav(id){
+ const t=tracks.find(x=>x.id===id);if(!t)return;
+ const newFav=!t.fav;
+ try{
+  await updateTrackRecord(id,rec=>{rec.fav=newFav});
+  t.fav=newFav;
+  renderTabs();render();
+  say(newFav?'즐겨찾기에 추가':'즐겨찾기에서 제거');
+ }catch(e){say('저장 실패: '+(e.message||e))}
+}
+
+/* ========== 이름 변경 / 삭제 ========== */
+async function renameTrack(id){
+ const t=tracks.find(x=>x.id===id);if(!t)return;
+ const n=safeStr(prompt('새 이름',safeStr(t.name))).trim();
+ if(!n||n===t.name)return;
+ try{
+  await updateTrackRecord(id,rec=>{rec.name=n});
+  await loadAll();
+  if(current>=0&&tracks[current]&&tracks[current].id===id)$('nowTitle').textContent=n;
+ }catch(e){say('이름 변경 실패: '+(e.message||e))}
+}
+async function removeTrack(id){
+ if(!confirm('이 파일을 삭제할까요? (플레이리스트에서도 제거됩니다)'))return;
+ if(current>=0&&tracks[current]&&tracks[current].id===id){stopMedia();current=-1;clearNowPlayingUI()}
+ let changed=false;
+ for(const pl of playlists){
+  if((pl.trackIds||[]).includes(id)){pl.trackIds=pl.trackIds.filter(x=>x!==id);changed=true}
+ }
+ if(changed)savePlaylistsToLS();
+ try{await deleteTrackRecord(id);await loadAll()}catch(e){say('삭제 실패')}
+}
+function clearNowPlayingUI(){
+ $('nowTitle').textContent='재생할 파일을 선택하세요';
+ $('nowType').textContent='음악과 동영상의 소리만 재생합니다';
+ $('play').textContent='▶ 재생';
+ $('miniPlayer').classList.remove('show');
+}
+
+/* ========== 일괄 선택 ========== */
+function updateSelectUI(){
+ $('selectModeBtn').textContent=selectMode?'☑️ 선택 종료':'☑️ 일괄 선택';
+ $('selectAllBtn').style.display=selectMode?'':'none';
+ $('bulkAddBtn').style.display=selectMode?'':'none';
+ $('bulkDelBtn').style.display=selectMode?'':'none';
+ if(selectMode){
+  const visibleIds=getCurrentVisibleTrackIds();
+  const allSelected=visibleIds.length>0&&visibleIds.every(id=>selectedIds.has(id));
+  $('selectAllBtn').textContent=allSelected?'전체 해제':'전체 선택 ('+visibleIds.length+')';
+ }
+}
+function getCurrentVisibleTrackIds(){
+ const q=safeStr($('search').value).trim().toLocaleLowerCase();
+ let src=tracks;
+ if(activeTab==='fav')src=src.filter(t=>t.fav);
+ return src.filter(t=>safeStr(t.name).toLocaleLowerCase().includes(q)).map(t=>t.id);
+}
+$('selectModeBtn').onclick=()=>{selectMode=!selectMode;selectedIds.clear();render()};
+$('selectAllBtn').onclick=()=>{
+ const ids=getCurrentVisibleTrackIds();
+ const all=ids.length>0&&ids.every(id=>selectedIds.has(id));
+ if(all)ids.forEach(id=>selectedIds.delete(id));
+ else ids.forEach(id=>selectedIds.add(id));
+ render();
+};
+$('bulkAddBtn').onclick=()=>{
+ if(!selectedIds.size){say('선택된 곡이 없습니다');return}
+ if(!playlists.length){
+  const n=prompt('플레이리스트가 없습니다. 새로 만들 이름:');if(!n)return;createPlaylist(n);
+ }
+ const names=playlists.map((p,i)=>`${i+1}. ${safeStr(p.name)}`).join('\n');
+ const ans=prompt('추가할 플레이리스트 번호:\n'+names,'1');
+ if(!ans)return;
+ const idx=parseInt(ans,10)-1;
+ if(isNaN(idx)||!playlists[idx]){say('잘못된 번호');return}
+ const pl=playlists[idx];
+ let added=0;
+ for(const id of selectedIds){
+  if(!pl.trackIds.includes(id)){pl.trackIds.push(id);added++}
+ }
+ savePlaylistsToLS();renderTabs();render();
+ say(added+'개 추가됨');
+};
+$('bulkDelBtn').onclick=async()=>{
+ if(!selectedIds.size){say('선택된 곡이 없습니다');return}
+ if(!confirm(selectedIds.size+'개 곡을 삭제할까요?'))return;
+ for(const id of selectedIds){
+  await deleteTrackRecord(id).catch(()=>{});
+ }
+ for(const pl of playlists){
+  pl.trackIds=(pl.trackIds||[]).filter(id=>!selectedIds.has(id));
+ }
+ savePlaylistsToLS();
+ selectedIds.clear();selectMode=false;
+ await loadAll();
+};
+
+/* ========== 파일 추가 (ArrayBuffer 저장 + 실패 원인 노출) ========== */
+async function addFiles(files){
+ const arr=[...(files||[])];if(!arr.length)return;
+ await requestPersistentStorage();
+
+ // 보안 컨텍스트 확인
+ if(!window.isSecureContext){
+  alert('보안 컨텍스트(HTTPS 또는 localhost)가 아니면 저장이 제한될 수 있습니다.\n현재: '+location.origin);
+ }
+
+ let added=0, dup=0, failed=0;
+ const failReasons=[];
+ say('파일 저장 중…');
+
+ const existing=new Set(tracks.map(t=>t.hash||fileHash(t.name,t.size)));
+
+ for(const file of arr){
+  const name=safeStr(file.name)||'이름 없음';
+  const size=Number(file.size)||0;
+  const hash=fileHash(name,size);
+
+  if(existing.has(hash)){dup++;continue}
+
+  const spaceOk=await checkSpaceFor(size);
+  if(!spaceOk){
+   failed++;
+   failReasons.push(name+': 저장공간 부족');
+   continue;
+  }
+
+  let type=safeStr(file.type);
+  if(!type||type==='application/octet-stream')type=guessType(name);
+
+  try{
+   const buf=await file.arrayBuffer(); // ✅ ArrayBuffer로 저장 (호환성 ↑)
+   await putTrackRecord({
+    name, type, size, data:buf,
+    addedAt:Date.now(), fav:false, hash
+   });
+   existing.add(hash);
+   added++;
+   say(`저장 중… ${added}/${arr.length}`);
+  }catch(e){
+   failed++;
+   const reason=e.name?e.name+(e.message?' - '+e.message:''):(e.message||'알 수 없는 오류');
+   failReasons.push(name+': '+reason);
+   console.error('[addFiles] 저장 실패:',name,e);
+  }
+ }
+
+ await loadAll();
+ let msg=`${added}개 저장`;
+ if(dup)msg+=`, ${dup}개 중복 스킵`;
+ if(failed)msg+=`, ${failed}개 실패`;
+ say(msg+'.');
+
+ if(failed>0){
+  alert('저장 실패 ('+failed+'개):\n\n'
+   +failReasons.slice(0,5).join('\n')
+   +(failReasons.length>5?'\n... 외 '+(failReasons.length-5)+'개':''));
+ }
+
+ // 저장 후 DB 개수 대조
+ try{
+  const rows=await getAllTracks();
+  if(rows.length!==tracks.length){
+   console.warn(`[검증] 화면 ${tracks.length}개 / DB ${rows.length}개 불일치`);
+  }
+ }catch(_){}
+
+ $('picker').value='';$('folderPicker').value='';
+}
+
+/* ========== 재생 ========== */
+function stopMedia(){
+ for(const el of [$('audio'),$('video')]){
+  try{el.pause()}catch(_){}
+  try{el.removeAttribute('src');el.load()}catch(_){}
+ }
+ if(objectUrl){try{URL.revokeObjectURL(objectUrl)}catch(_){}objectUrl=null}
+ activeMedia=null;
+ resetProgress();
+}
+function resetProgress(){
+ $('fill').style.width='0%';$('buffer').style.width='0%';
+ $('thumb').style.left='0%';$('curTime').textContent='0:00';$('durTime').textContent='0:00';
+ $('miniBar').style.width='0%';
+}
+function getContextTracks(){
+ if(playingContext==='library')return tracks;
+ if(playingContext==='fav')return tracks.filter(t=>t.fav);
+ const pl=playlists.find(p=>String(p.id)===String(playingContext));
+ if(!pl)return tracks;
+ return (pl.trackIds||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);
+}
+function playId(id,context,resumeTime){
+ const idx=tracks.findIndex(t=>t.id===id);
+ if(idx<0){say('곡을 찾을 수 없습니다');return}
+ const t=tracks[idx];
+ const blob=trackBlob(t);
+ if(!blob){say('파일 데이터가 손상되었습니다');return}
+
+ // ✅ 요소 재사용: stopMedia로 파괴하지 않고 src만 교체
+ if(current>=0&&tracks[current]&&tracks[current].id===id&&activeMedia){
+  if(resumeTime!=null&&isFinite(resumeTime))activeMedia.currentTime=resumeTime;
+  activeMedia.play().catch(()=>{});
+  return;
+ }
+
+ // 곡 전환: 이전 요소만 정리 (activeMedia가 아니라 상대 요소)
+ const el=isVideo(t)?$('video'):$('audio');
+ const other=isVideo(t)?$('audio'):$('video');
+ try{other.pause();other.removeAttribute('src');other.load()}catch(_){}
+ if(objectUrl){try{URL.revokeObjectURL(objectUrl)}catch(_){}objectUrl=null}
+
+ current=idx;
+ if(context)playingContext=context;
+ activeMedia=el;
+
+ try{
+  objectUrl=URL.createObjectURL(blob);
+  el.src=objectUrl;
+  el.playbackRate=parseFloat($('rate').value)||1;
+ }catch(e){say('파일 열기 실패: '+(e.message||e));return}
+
+ $('nowTitle').textContent=safeStr(t.name);
+ $('nowType').textContent=isVideo(t)?'동영상 파일 · 소리만 재생':'음악 파일';
+ $('play').textContent='⏸ 일시정지';
+ $('miniTitle').textContent=safeStr(t.name);
+ $('miniPlayer').classList.add('show');
+ $('miniPlay').textContent='⏸';
+ render();
+
+ // Media Session 완전 활성화
+ if('mediaSession' in navigator){
+  try{
+   navigator.mediaSession.metadata=new MediaMetadata({
+    title:safeStr(t.name).replace(/\.[^.]+$/,''),
+    artist:isVideo(t)?'동영상 (소리만)':'음악',
+    album:'MY MUSIC',
+    artwork:[{
+     src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+       <rect width="512" height="512" fill="#6558e8"/>
+       <text x="50%" y="50%" font-size="280" text-anchor="middle"
+             dominant-baseline="central">🎵</text></svg>`),
+     sizes:'512x512',type:'image/svg+xml'
+    }]
+   });
+   navigator.mediaSession.setActionHandler('play',()=>{
+    activeMedia?.play();
+    if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
+   });
+   navigator.mediaSession.setActionHandler('pause',()=>{
+    activeMedia?.pause();
+    if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
+   });
+   navigator.mediaSession.setActionHandler('previoustrack',previous);
+   navigator.mediaSession.setActionHandler('nexttrack',next);
+   navigator.mediaSession.setActionHandler('seekbackward',()=>seekBy(-10));
+   navigator.mediaSession.setActionHandler('seekforward',()=>seekBy(10));
+   navigator.mediaSession.setActionHandler('seekto',d=>{
+    if(d.seekTime!=null&&activeMedia)activeMedia.currentTime=d.seekTime;
+   });
+   navigator.mediaSession.setActionHandler('stop',()=>{
+    activeMedia?.pause();
+    if(activeMedia)activeMedia.currentTime=0;
+   });
+  }catch(_){}
+ }
+
+ if(resumeTime!=null&&isFinite(resumeTime)){
+  try{el.currentTime=resumeTime}catch(_){}
+ }
+
+ // ✅ 제스처 컨텍스트 안에서 즉시 play()
+ const playPromise=el.play();
+ if(playPromise&&playPromise.catch){
+  playPromise.catch(e=>{
+   $('play').textContent='▶ 재생';
+   say('재생할 수 없습니다. 파일 형식 또는 브라우저 지원 여부를 확인하세요.');
+   console.warn('재생 실패:',e);
+  });
+ }
+}
+function playCurrent(){
+ const ctx=getContextTracks();
+ if(current<0){if(ctx.length)playId(ctx[0].id,playingContext);return}
+ if(!activeMedia||!tracks[current]){if(ctx.length)playId(ctx[0].id,playingContext);return}
+ if(activeMedia.paused){activeMedia.play().then(()=>$('play').textContent='⏸ 일시정지').catch(()=>say('재생 실패'))}
+ else{activeMedia.pause();$('play').textContent='▶ 재생'}
+}
+function next(){
+ const ctx=getContextTracks();
+ if(!ctx.length)return;
+ const mode=$('mode').value;
+ if(mode==='repeat-one'){if(activeMedia){activeMedia.currentTime=0;activeMedia.play();return}}
+ const curId=tracks[current]?.id;
+ const pos=ctx.findIndex(t=>t.id===curId);
+ if(mode==='shuffle'){
+  if(ctx.length===1){playId(ctx[0].id,playingContext);return}
+  let r;do{r=Math.floor(Math.random()*ctx.length)}while(r===pos&&ctx.length>1);
+  playId(ctx[r].id,playingContext);return;
+ }
+ if(mode==='order'&&pos===ctx.length-1){
+  if(activeMedia){activeMedia.pause();activeMedia.currentTime=0;$('play').textContent='▶ 재생'}
+  return;
+ }
+ const nextPos=(pos+1)%ctx.length;
+ playId(ctx[nextPos].id,playingContext);
+}
+function previous(){
+ const ctx=getContextTracks();if(!ctx.length)return;
+ if(activeMedia&&activeMedia.currentTime>3){activeMedia.currentTime=0;return}
+ const mode=$('mode').value;
+ const curId=tracks[current]?.id;
+ const pos=ctx.findIndex(t=>t.id===curId);
+ if(mode==='shuffle'){
+  if(ctx.length===1){playId(ctx[0].id,playingContext);return}
+  let r;do{r=Math.floor(Math.random()*ctx.length)}while(r===pos&&ctx.length>1);
+  playId(ctx[r].id,playingContext);return;
+ }
+ const prevPos=(pos-1+ctx.length)%ctx.length;
+ playId(ctx[prevPos].id,playingContext);
+}
+function seekBy(sec){
+ if(!activeMedia||!isFinite(activeMedia.duration))return;
+ activeMedia.currentTime=Math.min(activeMedia.duration,Math.max(0,activeMedia.currentTime+sec));
+}
+
+/* ========== 진행 바 ========== */
+const progress=$('progress');
+function updateProgress(){
+ if(!activeMedia||isSeeking)return;
+ const dur=activeMedia.duration;
+ if(!isFinite(dur)||dur<=0){resetProgress();return}
+ const pct=(activeMedia.currentTime/dur)*100;
+ $('fill').style.width=pct+'%';$('thumb').style.left=pct+'%';
+ $('curTime').textContent=fmtTime(activeMedia.currentTime);
+ $('durTime').textContent=fmtTime(dur);
+ $('miniBar').style.width=pct+'%';
+ if(activeMedia.buffered&&activeMedia.buffered.length){
+  const bufEnd=activeMedia.buffered.end(activeMedia.buffered.length-1);
+  $('buffer').style.width=Math.min(100,(bufEnd/dur)*100)+'%';
+ }
+ if('mediaSession' in navigator&&navigator.mediaSession.setPositionState){
+  try{
+   navigator.mediaSession.setPositionState({
+    duration:dur,
+    playbackRate:activeMedia.playbackRate,
+    position:Math.min(activeMedia.currentTime,dur)
+   });
+  }catch(_){}
+ }
+}
+function setFromPointer(clientX){
+ if(!activeMedia||!isFinite(activeMedia.duration))return;
+ const rect=progress.getBoundingClientRect();
+ const ratio=Math.min(1,Math.max(0,(clientX-rect.left)/rect.width));
+ const t=ratio*activeMedia.duration;
+ $('fill').style.width=(ratio*100)+'%';$('thumb').style.left=(ratio*100)+'%';
+ $('curTime').textContent=fmtTime(t);
+ return t;
+}
+progress.addEventListener('pointerdown',e=>{
+ if(!activeMedia)return;
+ progress.setPointerCapture(e.pointerId);isSeeking=true;
+ const t=setFromPointer(e.clientX);if(t!=null)activeMedia.currentTime=t;
+});
+progress.addEventListener('pointermove',e=>{if(!isSeeking)return;setFromPointer(e.clientX)});
+progress.addEventListener('pointerup',e=>{
+ if(!isSeeking)return;isSeeking=false;
+ const t=setFromPointer(e.clientX);if(t!=null)activeMedia.currentTime=t;
+});
+progress.addEventListener('pointercancel',()=>{isSeeking=false});
+
+/* ========== 미디어 이벤트 ========== */
+for(const id of ['audio','video']){
+ const el=$(id);
+ el.addEventListener('timeupdate',updateProgress);
+ el.addEventListener('progress',updateProgress);
+ el.addEventListener('loadedmetadata',()=>{
+  updateProgress();
+  if(pendingResume&&activeMedia===el){
+   // 이어듣기 위치는 loadedmetadata 후 적용되므로 여기선 생략
+  }
+ });
+ el.addEventListener('durationchange',updateProgress);
+ el.addEventListener('ended',()=>{
+  releaseWakeLock();
+  savePlayerState();
+  next();
+ });
+ el.addEventListener('play',()=>{
+  $('play').textContent='⏸ 일시정지';
+  $('miniPlay').textContent='⏸';
+  requestWakeLock();
+  if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
+ });
+ el.addEventListener('pause',()=>{
+  $('play').textContent='▶ 재생';
+  $('miniPlay').textContent='▶';
+  releaseWakeLock();
+  if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
+  savePlayerState();
+ });
+ el.addEventListener('error',()=>{
+  console.warn('[media error]',el.error);
+  say('재생 오류: '+(el.error?.message||el.error?.code||'알 수 없음'));
+ });
+}
+
+/* ========== UI 이벤트 ========== */
+$('picker').addEventListener('change',e=>addFiles([...e.target.files]));
+$('folderPicker').addEventListener('change',e=>addFiles([...e.target.files]));
+$('search').addEventListener('input',render);
+$('refresh').onclick=loadAll;
+$('play').onclick=playCurrent;
+$('miniPlay').onclick=playCurrent;
+$('next').onclick=next;
+$('prev').onclick=previous;
+$('addPl').onclick=()=>{const inp=$('newPlName');const n=inp.value.trim();if(!n){say('이름을 입력하세요');return}createPlaylist(n);inp.value=''};
+$('plRename').onclick=()=>{if(activeTab!=='library'&&activeTab!=='fav')renamePlaylist(activeTab)};
+$('plDelete').onclick=()=>{if(activeTab!=='library'&&activeTab!=='fav')deletePlaylist(activeTab)};
+$('clear').onclick=async()=>{
+ if(!confirm('저장된 음악·동영상을 모두 삭제할까요?'))return;
+ stopMedia();current=-1;clearNowPlayingUI();
+ try{await clearTracks()}catch(e){}
+ for(const pl of playlists)pl.trackIds=[];
+ savePlaylistsToLS();
+ try{localStorage.removeItem(STATE_KEY)}catch(_){}
+ await loadAll();
+};
+$('volume').addEventListener('input',()=>{
+ const v=parseFloat($('volume').value);
+ for(const el of [$('audio'),$('video')])el.volume=v;
+ $('mute').textContent=v===0?'🔇':(v<0.5?'🔉':'🔊');
+ savePlayerState();
+});
+$('mute').onclick=()=>{
+ const v=parseFloat($('volume').value)>0?0:1;
+ $('volume').value=v;
+ $('volume').dispatchEvent(new Event('input'));
+};
+$('rate').addEventListener('change',()=>{
+ const r=parseFloat($('rate').value)||1;
+ for(const el of [$('audio'),$('video')])el.playbackRate=r;
+ savePlayerState();
+});
+$('mode').addEventListener('change',savePlayerState);
+
+/* 드래그 앤 드롭 */
+['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{
+ e.preventDefault();document.body.classList.add('dragover');
+}));
+['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{
+ e.preventDefault();
+ if(ev==='drop'||e.target===document.body)document.body.classList.remove('dragover');
+}));
+document.addEventListener('drop',e=>{
+ if(e.dataTransfer?.files?.length)addFiles([...e.dataTransfer.files]);
+});
+
+/* 단축키 */
+document.addEventListener('keydown',e=>{
+ const tag=(e.target.tagName||'').toLowerCase();
+ if(tag==='input'||tag==='textarea'||tag==='select')return;
+ if(e.code==='Space'){e.preventDefault();playCurrent()}
+ else if(e.code==='ArrowRight'){e.preventDefault();seekBy(5)}
+ else if(e.code==='ArrowLeft'){e.preventDefault();seekBy(-5)}
+ else if(e.code==='ArrowUp'){e.preventDefault();$('volume').value=Math.min(1,parseFloat($('volume').value)+0.05);$('volume').dispatchEvent(new Event('input'))}
+ else if(e.code==='ArrowDown'){e.preventDefault();$('volume').value=Math.max(0,parseFloat($('volume').value)-0.05);$('volume').dispatchEvent(new Event('input'))}
+ else if(e.key==='m'||e.key==='M'){$('mute').click()}
+});
+
+/* 탭 복귀 시 Wake Lock 재요청 */
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible'&&activeMedia&&!activeMedia.paused){
+  requestWakeLock();
+ }
+});
+
+/* 페이지 이탈 시 상태 저장 */
+window.addEventListener('beforeunload',()=>{
+ savePlayerState();
+ if(objectUrl){try{URL.revokeObjectURL(objectUrl)}catch(_){}}
+});
+window.addEventListener('pagehide',()=>{savePlayerState()});
+
+/* ========== 초기화 ========== */
+(async()=>{
+ try{
+  db=await openDB();
+  const v=parseFloat($('volume').value);
+  for(const el of [$('audio'),$('video')])el.volume=v;
+  await requestPersistentStorage();
+  await loadAll();
+  restorePlayerSettings();
+  startStateAutoSave();
+ }catch(e){
+  say('저장 기능을 사용할 수 없습니다: '+(e.message||e)+' (HTTPS 필요할 수 있음)');
+  console.error(e);
+ }
+
+ if('serviceWorker' in navigator){
+  try{await navigator.serviceWorker.register('sw.js')}
+  catch(e){console.warn('SW 등록 실패',e)}
+ }
+})();
+})();
+</script>
+</body>
+</html>
