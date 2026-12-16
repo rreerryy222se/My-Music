@@ -49,7 +49,7 @@ li{display:flex;align-items:center;gap:8px;padding:12px 9px;border-bottom:1px so
 li.active{background:var(--trackbg);border-radius:12px}
 .smallbtn{padding:8px 10px;font-size:12px}
 .note{color:var(--muted2);font-size:12px;line-height:1.6;margin-top:24px}
-#audio,#audio2,#video{display:none}
+#audio,#video{display:none}
 .progress-wrap{margin-top:14px}
 .time-row{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;font-variant-numeric:tabular-nums}
 .progress{position:relative;height:8px;background:var(--progressbg);border-radius:999px;cursor:pointer;touch-action:none;overflow:hidden}
@@ -75,7 +75,6 @@ body.dragover{outline:3px dashed var(--accent);outline-offset:-10px}
 .heart{background:none;padding:6px 8px;font-size:16px;color:var(--muted2);border-radius:8px}
 .heart.on{color:#ff4d6d}
 
-/* 버전/업데이트 바 */
 #versionBar{
   display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   background:var(--panel);border:1px solid var(--border);border-radius:12px;
@@ -118,10 +117,9 @@ body.dragover{outline:3px dashed var(--accent);outline-offset:-10px}
 <h1>MY MUSIC</h1>
 <p class="sub">내 파일로 만드는 개인 음악 플레이어</p>
 
-<!-- ✅ 버전/업데이트 확인 바 -->
 <div id="versionBar">
-  <span class="vbadge" id="verBadge">v4</span>
-  <span id="verInfo">코드 v4 · SW 캐시 확인 중…</span>
+  <span class="vbadge" id="verBadge">v5</span>
+  <span id="verInfo">코드 v5 · SW 캐시 확인 중…</span>
   <span class="spacer"></span>
   <button id="updateBtn" class="primary">업데이트 확인</button>
 </div>
@@ -205,12 +203,11 @@ body.dragover{outline:3px dashed var(--accent);outline-offset:-10px}
 <p class="note">
 단축키: Space 재생/일시정지 · ←/→ 5초 이동 · ↑/↓ 볼륨 · M 음소거<br>
 가져온 파일은 이 브라우저의 기기 내 저장공간에 보관됩니다. 브라우저 데이터 삭제, 저장공간 정리 또는 시크릿 모드 사용 시 파일이 사라질 수 있습니다. 동영상은 화면 없이 소리만 재생합니다.<br>
-<b>백그라운드 재생 팁:</b> 홈 화면에 추가(PWA 설치)하고, 안드로이드 설정에서 크롬을 배터리 최적화 예외로 지정하세요.
+<b>백그라운드 재생 팁:</b> 홈 화면에 추가(PWA 설치)하고, 안드로이드 설정에서 크롬을 배터리 최적화 예외로 지정하세요.<br>
+<b>참고:</b> "한 곡 반복" 모드는 백그라운드에서 완벽히 동작합니다. "순차/전체 반복/셔플"은 곡이 끝날 때 다음 곡 자동 재생이 백그라운드에서 제한될 수 있습니다. 이 경우 잠금화면의 다음 곡 버튼을 누르면 넘어갑니다.
 </p>
 
-<!-- ✅ 교차 재생용 오디오 2개 -->
 <audio id="audio" preload="auto" playsinline></audio>
-<audio id="audio2" preload="auto" playsinline></audio>
 <video id="video" playsinline preload="auto"></video>
 </main>
 
@@ -233,11 +230,8 @@ body.dragover{outline:3px dashed var(--accent);outline-offset:-10px}
 (() => {
 'use strict';
 
-/* ============================================================
-   버전 상수 (코드 바꿀 때마다 올림)
-============================================================ */
-const APP_VERSION = 'v4';
-const SW_CACHE_VERSION = 'my-music-v4';
+const APP_VERSION = 'v5';
+const SW_CACHE_VERSION = 'my-music-v5';
 
 const DB_NAME='my_music_library_v3', DB_VERSION=1, STORE='tracks';
 const PL_KEY='my_music_playlists_v1', THEME_KEY='my_music_theme';
@@ -246,19 +240,15 @@ const $=id=>document.getElementById(id);
 const safeStr=v=>(v==null?'':String(v));
 
 let db=null, tracks=[], playlists=[], current=-1;
-let activeAudio=null, standbyAudio=null;   // 교차 재생
-let currentObjectUrl=null, standbyObjectUrl=null;
+let activeMedia=null, objectUrl=null;
 let isSeeking=false;
 let activeTab='library', playingContext='library';
 let selectMode=false, selectedIds=new Set();
 let wakeLock=null;
 let pendingResume=null;
-let preloadingForId=null;                  // 미리 로딩한 곡 id
-let switching=false;                       // 교차 전환 중복 방지
+let nextDebounce=0;
 
-/* ============================================================
-   유틸
-============================================================ */
+/* ========== 유틸 ========== */
 function say(m){try{$('status').textContent=safeStr(m)}catch(_){}}
 function fmtTime(s){s=Number(s);if(!isFinite(s)||s<0)return '0:00';s=Math.floor(s);const m=Math.floor(s/60),ss=s%60;return m+':'+String(ss).padStart(2,'0')}
 function formatSize(n){n=Number(n)||0;if(!n)return '';return n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB'}
@@ -281,65 +271,7 @@ function guessType(name){
  return 'audio/mpeg';
 }
 
-/* ============================================================
-   버전/업데이트 UI
-============================================================ */
-function updateVersionUI(swInfo){
- $('verBadge').textContent = APP_VERSION;
- $('verInfo').textContent = `코드 ${APP_VERSION} · ${swInfo||'SW 확인 중…'}`;
-}
-async function refreshVersionInfo(){
- updateVersionUI('SW 확인 중…');
- if(!('serviceWorker' in navigator)){
-  updateVersionUI('SW 미지원');
-  return;
- }
- try{
-  const reg = await navigator.serviceWorker.getRegistration();
-  const sw = reg && (reg.active || reg.waiting || reg.installing);
-  const swUrl = sw ? sw.scriptURL.split('/').pop() : '없음';
-  // SW가 제어 중인지 확인
-  const controlled = !!navigator.serviceWorker.controller;
-  // 캐시 이름 확인
-  let cacheNames = '';
-  if('caches' in window){
-   try{
-    const names = await caches.keys();
-    cacheNames = names.filter(n=>n.startsWith('my-music-')).join(', ') || '캐시 없음';
-   }catch(_){}
-  }
-  updateVersionUI(`SW:${swUrl} ${controlled?'제어중':'미제어'} · ${cacheNames}`);
- }catch(e){
-  updateVersionUI('SW 정보 오류');
- }
-}
-async function forceUpdate(){
- say('업데이트 확인 중…');
- try{
-  if('serviceWorker' in navigator){
-   const reg = await navigator.serviceWorker.getRegistration();
-   if(reg){
-    await reg.update();          // 새 sw.js 확인
-    if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
-   }
-  }
-  // 캐시 삭제 (my-music-* 만)
-  if('caches' in window){
-   const names = await caches.keys();
-   for(const n of names){
-    if(n.startsWith('my-music-')) await caches.delete(n);
-   }
-  }
-  await refreshVersionInfo();
-  say('업데이트 확인 완료. 앱을 완전히 종료 후 다시 실행하세요.');
- }catch(e){
-  say('업데이트 실패: '+(e.message||e));
- }
-}
-
-/* ============================================================
-   Wake Lock
-============================================================ */
+/* ========== Wake Lock ========== */
 async function requestWakeLock(){
  if(!('wakeLock' in navigator))return;
  try{
@@ -351,9 +283,7 @@ function releaseWakeLock(){
  if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}
 }
 
-/* ============================================================
-   저장소
-============================================================ */
+/* ========== 저장소 ========== */
 async function requestPersistentStorage(){
  if(navigator.storage&&navigator.storage.persist){
   try{await navigator.storage.persist()}catch(e){console.warn(e)}
@@ -371,9 +301,7 @@ async function checkSpaceFor(fileSize){
  return fileSize < remaining*0.9;
 }
 
-/* ============================================================
-   테마
-============================================================ */
+/* ========== 테마 ========== */
 function applyTheme(th){
  document.documentElement.setAttribute('data-theme',th);
  $('themeToggle').textContent=th==='dark'?'🌙 다크':'☀️ 라이트';
@@ -389,9 +317,7 @@ function applyTheme(th){
  };
 })();
 
-/* ============================================================
-   IndexedDB
-============================================================ */
+/* ========== IndexedDB ========== */
 function openDB(){return new Promise((resolve,reject)=>{
  if(!('indexedDB' in window)){reject(new Error('IndexedDB 없음'));return}
  let req;try{req=indexedDB.open(DB_NAME,DB_VERSION)}catch(e){reject(e);return}
@@ -427,9 +353,7 @@ function clearTracks(){return new Promise((resolve,reject)=>{
  }catch(e){reject(e)}
 })}
 
-/* ============================================================
-   플레이리스트
-============================================================ */
+/* ========== 플레이리스트 ========== */
 function loadPlaylistsFromLS(){
  try{
   const raw=localStorage.getItem(PL_KEY);
@@ -445,17 +369,14 @@ function loadPlaylistsFromLS(){
 }
 function savePlaylistsToLS(){try{localStorage.setItem(PL_KEY,JSON.stringify(playlists))}catch(e){say('플레이리스트 저장 실패')}}
 
-/* ============================================================
-   재생 상태 자동 저장/복원
-============================================================ */
+/* ========== 재생 상태 저장/복원 ========== */
 let stateSaveTimer=null;
 function savePlayerState(){
- const el=activeAudio;
- if(!el||current<0||!tracks[current])return;
+ if(!activeMedia||current<0||!tracks[current])return;
  try{
   localStorage.setItem(STATE_KEY,JSON.stringify({
    trackId: tracks[current].id,
-   currentTime: Number(el.currentTime)||0,
+   currentTime: Number(activeMedia.currentTime)||0,
    volume: parseFloat($('volume').value)||1,
    mode: $('mode').value,
    rate: $('rate').value,
@@ -467,7 +388,7 @@ function savePlayerState(){
 function startStateAutoSave(){
  if(stateSaveTimer)clearInterval(stateSaveTimer);
  stateSaveTimer=setInterval(()=>{
-  if(activeAudio&&!activeAudio.paused)savePlayerState();
+  if(activeMedia&&!activeMedia.paused)savePlayerState();
  },5000);
 }
 function restorePlayerSettings(){
@@ -480,7 +401,7 @@ function restorePlayerSettings(){
   if(s.mode&&['order','repeat-one','repeat-all','shuffle'].includes(s.mode))$('mode').value=s.mode;
   if(s.rate)$('rate').value=s.rate;
   const v=parseFloat($('volume').value);
-  for(const el of [$('audio'),$('audio2'),$('video')])el.volume=v;
+  for(const el of [$('audio'),$('video')])el.volume=v;
   $('mute').textContent=v===0?'🔇':(v<0.5?'🔉':'🔊');
   if(s.trackId!=null){
    const t=tracks.find(x=>x.id===s.trackId);
@@ -498,16 +419,14 @@ $('resumeYes').onclick=()=>{
  const {trackId,time,context}=pendingResume;
  $('resumeBanner').classList.remove('show');
  pendingResume=null;
- playTrackById(trackId,context||'library',time);
+ playId(trackId,context||'library',time);
 };
 $('resumeNo').onclick=()=>{
  $('resumeBanner').classList.remove('show');
  pendingResume=null;
 };
 
-/* ============================================================
-   전체 로드
-============================================================ */
+/* ========== 전체 로드 ========== */
 async function loadAll(){
  loadPlaylistsFromLS();
  let trackErr=null;
@@ -544,9 +463,7 @@ function trackBlob(t){
  return null;
 }
 
-/* ============================================================
-   탭
-============================================================ */
+/* ========== 탭 ========== */
 function renderTabs(){
  const box=$('tabs');box.replaceChildren();
  const lib=document.createElement('div');
@@ -571,9 +488,7 @@ function renderTabs(){
  }
 }
 
-/* ============================================================
-   렌더
-============================================================ */
+/* ========== 렌더 ========== */
 function render(){
  const q=safeStr($('search').value).trim().toLocaleLowerCase();
  if(activeTab==='library'||activeTab==='fav'){
@@ -611,8 +526,8 @@ function renderLibraryView(q){
   const meta=document.createElement('small');
   meta.textContent=(isVideo(t)?'동영상 · 소리만':'음악')+' · '+formatSize(t.size);
   main.append(title,meta);
-  main.onclick=()=>{if(!selectMode)playTrackById(t.id,activeTab==='fav'?'fav':activeTab)};
-  main.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!selectMode)playTrackById(t.id,activeTab==='fav'?'fav':activeTab)}};
+  main.onclick=()=>{if(!selectMode)playId(t.id,activeTab==='fav'?'fav':activeTab)};
+  main.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!selectMode)playId(t.id,activeTab==='fav'?'fav':activeTab)}};
 
   const heart=document.createElement('button');
   heart.className='heart'+(t.fav?' on':'');heart.textContent=t.fav?'❤️':'🤍';heart.title='즐겨찾기';
@@ -652,8 +567,8 @@ function renderPlaylistView(q){
   const meta=document.createElement('small');
   meta.textContent=(isVideo(t)?'동영상 · 소리만':'음악')+' · '+formatSize(t.size);
   main.append(title,meta);
-  main.onclick=()=>playTrackById(t.id,pl.id);
-  main.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();playTrackById(t.id,pl.id)}};
+  main.onclick=()=>playId(t.id,pl.id);
+  main.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();playId(t.id,pl.id)}};
 
   const up=document.createElement('button');up.className='smallbtn';up.textContent='↑';up.title='위로';
   up.disabled=idx===0;up.onclick=e=>{e.stopPropagation();moveInPlaylist(pl.id,idx,-1)};
@@ -668,9 +583,7 @@ function renderPlaylistView(q){
  });
 }
 
-/* ============================================================
-   플레이리스트 관리
-============================================================ */
+/* ========== 플레이리스트 관리 ========== */
 function newPlId(){return 'pl_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8)}
 function createPlaylist(name){
  name=safeStr(name).trim();if(!name){say('이름을 입력하세요');return null}
@@ -723,9 +636,7 @@ function deletePlaylist(plId){
  savePlaylistsToLS();renderTabs();render();
 }
 
-/* ============================================================
-   즐겨찾기 / 이름변경 / 삭제
-============================================================ */
+/* ========== 즐겨찾기 / 이름변경 / 삭제 ========== */
 async function toggleFav(id){
  const t=tracks.find(x=>x.id===id);if(!t)return;
  const newFav=!t.fav;
@@ -748,7 +659,7 @@ async function renameTrack(id){
 }
 async function removeTrack(id){
  if(!confirm('이 파일을 삭제할까요? (플레이리스트에서도 제거됩니다)'))return;
- if(current>=0&&tracks[current]&&tracks[current].id===id){stopAllMedia();current=-1;clearNowPlayingUI()}
+ if(current>=0&&tracks[current]&&tracks[current].id===id){stopMedia();current=-1;clearNowPlayingUI()}
  let changed=false;
  for(const pl of playlists){
   if((pl.trackIds||[]).includes(id)){pl.trackIds=pl.trackIds.filter(x=>x!==id);changed=true}
@@ -763,9 +674,7 @@ function clearNowPlayingUI(){
  $('miniPlayer').classList.remove('show');
 }
 
-/* ============================================================
-   일괄 선택
-============================================================ */
+/* ========== 일괄 선택 ========== */
 function updateSelectUI(){
  $('selectModeBtn').textContent=selectMode?'☑️ 선택 종료':'☑️ 일괄 선택';
  $('selectAllBtn').style.display=selectMode?'':'none';
@@ -823,9 +732,7 @@ $('bulkDelBtn').onclick=async()=>{
  await loadAll();
 };
 
-/* ============================================================
-   파일 추가
-============================================================ */
+/* ========== 파일 추가 ========== */
 async function addFiles(files){
  const arr=[...(files||[])];if(!arr.length)return;
  await requestPersistentStorage();
@@ -870,20 +777,17 @@ async function addFiles(files){
  $('picker').value='';$('folderPicker').value='';
 }
 
-/* ============================================================
-   재생 상태
-============================================================ */
-function stopAllMedia(){
- for(const el of [$('audio'),$('audio2'),$('video')]){
+/* ========== 재생 ========== */
+function stopMedia(){
+ for(const el of [$('audio'),$('video')]){
   try{el.pause()}catch(_){}
   try{el.removeAttribute('src');el.load()}catch(_){}
  }
- for(const u of [currentObjectUrl,standbyObjectUrl]){
-  if(u){try{URL.revokeObjectURL(u)}catch(_){}}
+ if(objectUrl){
+  const old=objectUrl;objectUrl=null;
+  setTimeout(()=>{try{URL.revokeObjectURL(old)}catch(_){}},2000);
  }
- currentObjectUrl=null;standbyObjectUrl=null;
- activeAudio=null;standbyAudio=null;
- preloadingForId=null;
+ activeMedia=null;
  resetProgress();
 }
 function resetProgress(){
@@ -899,9 +803,7 @@ function getContextTracks(){
  return (pl.trackIds||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);
 }
 
-/* ============================================================
-   Media Session
-============================================================ */
+/* ========== Media Session ========== */
 function updateMediaSessionMeta(t){
  if(!('mediaSession' in navigator))return;
  try{
@@ -924,66 +826,58 @@ function setupMediaSessionHandlers(){
  if(!('mediaSession' in navigator))return;
  try{
   navigator.mediaSession.setActionHandler('play',()=>{
-   if(activeAudio&&activeAudio.paused){activeAudio.play().catch(()=>{})}
+   if(activeMedia&&activeMedia.paused)activeMedia.play().catch(()=>{});
    navigator.mediaSession.playbackState='playing';
   });
   navigator.mediaSession.setActionHandler('pause',()=>{
-   if(activeAudio)activeAudio.pause();
+   if(activeMedia)activeMedia.pause();
    navigator.mediaSession.playbackState='paused';
   });
-  navigator.mediaSession.setActionHandler('previoustrack',previousTrack);
-  navigator.mediaSession.setActionHandler('nexttrack',nextTrack);
+  navigator.mediaSession.setActionHandler('previoustrack',previous);
+  navigator.mediaSession.setActionHandler('nexttrack',next);
   navigator.mediaSession.setActionHandler('seekbackward',()=>seekBy(-10));
   navigator.mediaSession.setActionHandler('seekforward',()=>seekBy(10));
   navigator.mediaSession.setActionHandler('seekto',d=>{
-   if(d.seekTime!=null&&activeAudio)activeAudio.currentTime=d.seekTime;
+   if(d.seekTime!=null&&activeMedia)activeMedia.currentTime=d.seekTime;
   });
   navigator.mediaSession.setActionHandler('stop',()=>{
-   if(activeAudio){activeAudio.pause();activeAudio.currentTime=0}
+   if(activeMedia){activeMedia.pause();activeMedia.currentTime=0}
   });
  }catch(_){}
 }
 
-/* ============================================================
-   ★ 교차 재생 핵심
-============================================================ */
-// 현재 곡 재생 시작 (사용자 클릭/터치에서 호출)
-function playTrackById(id,context,resumeTime){
+/* ========== 재생 핵심 ========== */
+function playId(id,context,resumeTime){
  const idx=tracks.findIndex(t=>t.id===id);
  if(idx<0){say('곡을 찾을 수 없습니다');return}
  const t=tracks[idx];
  const blob=trackBlob(t);
  if(!blob){say('파일 데이터가 손상되었습니다');return}
 
- // 이미 같은 곡이 재생 중이면 토글만
- if(current>=0&&tracks[current]&&tracks[current].id===id&&activeAudio){
-  if(resumeTime!=null&&isFinite(resumeTime))activeAudio.currentTime=resumeTime;
-  activeAudio.play().catch(()=>{});
+ // 같은 곡이면 토글
+ if(current>=0&&tracks[current]&&tracks[current].id===id&&activeMedia){
+  if(resumeTime!=null&&isFinite(resumeTime))activeMedia.currentTime=resumeTime;
+  activeMedia.play().catch(()=>{});
   return;
  }
 
- // 이전 재생 정리 (다른 요소)
- if(activeAudio){try{activeAudio.pause()}catch(_){}}
- if(standbyAudio){try{standbyAudio.pause()}catch(_){}}
-
- const prevUrl=currentObjectUrl;
- currentObjectUrl=URL.createObjectURL(blob);
- if(prevUrl){setTimeout(()=>{try{URL.revokeObjectURL(prevUrl)}catch(_){}},3000)}
-
  const el=$('audio');
- const other=$('audio2');
- activeAudio=el;
- standbyAudio=other;
- preloadingForId=null;
+ const other=$('video');
+ try{other.pause();other.removeAttribute('src');other.load()}catch(_){}
 
+ const oldUrl=objectUrl;
  try{
-  el.src=currentObjectUrl;
+  objectUrl=URL.createObjectURL(blob);
+  el.src=objectUrl;
   el.playbackRate=parseFloat($('rate').value)||1;
+  el.loop=($('mode').value==='repeat-one');
   el.volume=parseFloat($('volume').value);
  }catch(e){say('파일 열기 실패: '+(e.message||e));return}
+ if(oldUrl){setTimeout(()=>{try{URL.revokeObjectURL(oldUrl)}catch(_){}},10000)}
 
  current=idx;
  if(context)playingContext=context;
+ activeMedia=el;
 
  $('nowTitle').textContent=safeStr(t.name);
  $('nowType').textContent=isVideo(t)?'동영상 파일 · 소리만 재생 (백그라운드 지원)':'음악 파일';
@@ -1004,279 +898,151 @@ function playTrackById(id,context,resumeTime){
    console.warn('재생 실패:',e);
   });
  }
-
- // 다음 곡 미리 로딩
- preloadNextTrack();
 }
-
-// 다음 곡 정보 계산
-function getNextTrackInfo(){
- const ctx=getContextTracks();
- if(!ctx.length)return null;
- const mode=$('mode').value;
- const curId=tracks[current]?.id;
- const pos=ctx.findIndex(t=>t.id===curId);
- if(mode==='repeat-one')return {t:tracks[current],repeatOne:true};
- let nextPos;
- if(mode==='shuffle'){
-  if(ctx.length===1)nextPos=0;
-  else{let r;do{r=Math.floor(Math.random()*ctx.length)}while(r===pos&&ctx.length>1);nextPos=r}
- }else if(mode==='order'&&pos===ctx.length-1){
-  return null;
- }else{
-  nextPos=(pos+1)%ctx.length;
- }
- return {t:ctx[nextPos],repeatOne:false};
-}
-
-// 다음 곡을 대기 요소에 미리 로딩
-function preloadNextTrack(){
- const info=getNextTrackInfo();
- if(!info||info.repeatOne){preloadingForId=null;return}
- const t=info.t;
- if(!t){preloadingForId=null;return}
- const blob=trackBlob(t);
- if(!blob){preloadingForId=null;return}
- const standby = activeAudio===$('audio') ? $('audio2') : $('audio');
- if(!standby){preloadingForId=null;return}
- const oldStandbyUrl=standbyObjectUrl;
- try{
-  const u=URL.createObjectURL(blob);
-  standby.src=u;
-  standby.playbackRate=parseFloat($('rate').value)||1;
-  standby.volume=parseFloat($('volume').value);
-  standbyObjectUrl=u;
-  preloadingForId=t.id;
-  if(oldStandbyUrl){setTimeout(()=>{try{URL.revokeObjectURL(oldStandbyUrl)}catch(_){}},3000)}
- }catch(e){
-  preloadingForId=null;
- }
-}
-
-// 곡 경계 전환: 이미 로딩된 대기 요소를 재생 시작
-function switchToStandby(){
- if(switching)return;
- if(!standbyAudio||!preloadingForId)return;
- const t=tracks.find(x=>x.id===preloadingForId);
- if(!t){return}
- switching=true;
-
- const nextEl=standbyAudio;
- const oldEl=activeAudio;
- const nextUrl=standbyObjectUrl;
-
- // 대기 요소 재생 (아직 이전 곡이 재생 중이라 제스처 컨텍스트 있음)
- const p=nextEl.play();
- if(p&&p.catch){
-  p.catch(err=>{
-   console.warn('교차 재생 실패, ended로 위임:',err);
-   switching=false;
-   // fallback: ended에서 다음 곡
-   nextTrack();
-  });
- }
-
- // 상태 스왑
- activeAudio=nextEl;
- standbyAudio=oldEl;
- currentObjectUrl=nextUrl;
- standbyObjectUrl=null;
- preloadingForId=null;
-
- const idx=tracks.findIndex(x=>x.id===t.id);
- if(idx>=0)current=idx;
-
- // 이전 요소 정리
- try{oldEl.pause()}catch(_){}
- setTimeout(()=>{
-  try{oldEl.removeAttribute('src');oldEl.load()}catch(_){}
- },500);
-
- $('nowTitle').textContent=safeStr(t.name);
- $('nowType').textContent=isVideo(t)?'동영상 파일 · 소리만 재생 (백그라운드 지원)':'음악 파일';
- $('miniTitle').textContent=safeStr(t.name);
- render();
- updateMediaSessionMeta(t);
-
- if(p&&p.then){
-  p.then(()=>{switching=false;preloadNextTrack()}).catch(()=>{switching=false});
- }else{
-  setTimeout(()=>{switching=false;preloadNextTrack()},400);
- }
-}
-
-// 현재 곡 timeupdate → 다음 곡 미리 play()
-function maybeCrossfade(){
- if(!activeAudio||isSeeking)return;
- const dur=activeAudio.duration;
- if(!isFinite(dur)||dur<=0)return;
- const remaining=dur-activeAudio.currentTime;
- // 곡 끝 1.2초 전에 대기 요소 재생 시작
- if(remaining<=1.2 && remaining>0 && preloadingForId && standbyAudio && standbyAudio.paused){
-  if(!switching) switchToStandby();
- }
-}
-
-/* ============================================================
-   수동 컨트롤
-============================================================ */
 function playCurrent(){
  const ctx=getContextTracks();
- if(current<0){if(ctx.length)playTrackById(ctx[0].id,playingContext);return}
- if(!activeAudio||!tracks[current]){if(ctx.length)playTrackById(ctx[0].id,playingContext);return}
- if(activeAudio.paused){
-  activeAudio.play().then(()=>$('play').textContent='⏸ 일시정지').catch(()=>say('재생 실패'));
- }else{
-  activeAudio.pause();$('play').textContent='▶ 재생';
- }
+ if(current<0){if(ctx.length)playId(ctx[0].id,playingContext);return}
+ if(!activeMedia||!tracks[current]){if(ctx.length)playId(ctx[0].id,playingContext);return}
+ if(activeMedia.paused){activeMedia.play().then(()=>$('play').textContent='⏸ 일시정지').catch(()=>say('재생 실패'))}
+ else{activeMedia.pause();$('play').textContent='▶ 재생'}
 }
-function nextTrack(){
- const info=getNextTrackInfo();
- if(!info)return;
- if(info.repeatOne){
-  if(activeAudio){activeAudio.currentTime=0;activeAudio.play().catch(()=>{})}
+function next(){
+ const now=Date.now();
+ if(now-nextDebounce<150)return;
+ nextDebounce=now;
+
+ const ctx=getContextTracks();
+ if(!ctx.length)return;
+ const mode=$('mode').value;
+ if(mode==='repeat-one'){
+  if(activeMedia){activeMedia.currentTime=0;activeMedia.play().catch(()=>{})}
   return;
  }
- const t=info.t;
- if(!t)return;
- // 대기 요소에 이미 로딩돼 있으면 교차 전환 사용
- if(standbyAudio&&preloadingForId===t.id){
-  switchToStandby();
- }else{
-  playTrackById(t.id,playingContext);
+ const curId=tracks[current]?.id;
+ const pos=ctx.findIndex(t=>t.id===curId);
+ if(mode==='shuffle'){
+  if(ctx.length===1){playId(ctx[0].id,playingContext);return}
+  let r;do{r=Math.floor(Math.random()*ctx.length)}while(r===pos&&ctx.length>1);
+  playId(ctx[r].id,playingContext);return;
  }
+ if(mode==='order'&&pos===ctx.length-1){
+  if(activeMedia){activeMedia.pause();activeMedia.currentTime=0;$('play').textContent='▶ 재생'}
+  return;
+ }
+ const nextPos=(pos+1)%ctx.length;
+ playId(ctx[nextPos].id,playingContext);
 }
-function previousTrack(){
+function previous(){
  const ctx=getContextTracks();if(!ctx.length)return;
- if(activeAudio&&activeAudio.currentTime>3){activeAudio.currentTime=0;return}
+ if(activeMedia&&activeMedia.currentTime>3){activeMedia.currentTime=0;return}
  const mode=$('mode').value;
  const curId=tracks[current]?.id;
  const pos=ctx.findIndex(t=>t.id===curId);
  if(mode==='shuffle'){
-  if(ctx.length===1){playTrackById(ctx[0].id,playingContext);return}
+  if(ctx.length===1){playId(ctx[0].id,playingContext);return}
   let r;do{r=Math.floor(Math.random()*ctx.length)}while(r===pos&&ctx.length>1);
-  playTrackById(ctx[r].id,playingContext);return;
+  playId(ctx[r].id,playingContext);return;
  }
  const prevPos=(pos-1+ctx.length)%ctx.length;
- playTrackById(ctx[prevPos].id,playingContext);
+ playId(ctx[prevPos].id,playingContext);
 }
 function seekBy(sec){
- if(!activeAudio||!isFinite(activeAudio.duration))return;
- activeAudio.currentTime=Math.min(activeAudio.duration,Math.max(0,activeAudio.currentTime+sec));
+ if(!activeMedia||!isFinite(activeMedia.duration))return;
+ activeMedia.currentTime=Math.min(activeMedia.duration,Math.max(0,activeMedia.currentTime+sec));
 }
 
-/* ============================================================
-   진행 바
-============================================================ */
+/* ========== 진행 바 ========== */
 const progress=$('progress');
 function updateProgress(){
- if(!activeAudio||isSeeking)return;
- const dur=activeAudio.duration;
+ if(!activeMedia||isSeeking)return;
+ const dur=activeMedia.duration;
  if(!isFinite(dur)||dur<=0){resetProgress();return}
- const pct=(activeAudio.currentTime/dur)*100;
+ const pct=(activeMedia.currentTime/dur)*100;
  $('fill').style.width=pct+'%';$('thumb').style.left=pct+'%';
- $('curTime').textContent=fmtTime(activeAudio.currentTime);
+ $('curTime').textContent=fmtTime(activeMedia.currentTime);
  $('durTime').textContent=fmtTime(dur);
  $('miniBar').style.width=pct+'%';
- if(activeAudio.buffered&&activeAudio.buffered.length){
-  const bufEnd=activeAudio.buffered.end(activeAudio.buffered.length-1);
+ if(activeMedia.buffered&&activeMedia.buffered.length){
+  const bufEnd=activeMedia.buffered.end(activeMedia.buffered.length-1);
   $('buffer').style.width=Math.min(100,(bufEnd/dur)*100)+'%';
  }
  if('mediaSession' in navigator&&navigator.mediaSession.setPositionState){
   try{
    navigator.mediaSession.setPositionState({
     duration:dur,
-    playbackRate:activeAudio.playbackRate,
-    position:Math.min(activeAudio.currentTime,dur)
+    playbackRate:activeMedia.playbackRate,
+    position:Math.min(activeMedia.currentTime,dur)
    });
   }catch(_){}
  }
 }
 function setFromPointer(clientX){
- if(!activeAudio||!isFinite(activeAudio.duration))return;
+ if(!activeMedia||!isFinite(activeMedia.duration))return;
  const rect=progress.getBoundingClientRect();
  const ratio=Math.min(1,Math.max(0,(clientX-rect.left)/rect.width));
- const t=ratio*activeAudio.duration;
+ const t=ratio*activeMedia.duration;
  $('fill').style.width=(ratio*100)+'%';$('thumb').style.left=(ratio*100)+'%';
  $('curTime').textContent=fmtTime(t);
  return t;
 }
 progress.addEventListener('pointerdown',e=>{
- if(!activeAudio)return;
+ if(!activeMedia)return;
  progress.setPointerCapture(e.pointerId);isSeeking=true;
- const t=setFromPointer(e.clientX);if(t!=null)activeAudio.currentTime=t;
+ const t=setFromPointer(e.clientX);if(t!=null)activeMedia.currentTime=t;
 });
 progress.addEventListener('pointermove',e=>{if(!isSeeking)return;setFromPointer(e.clientX)});
 progress.addEventListener('pointerup',e=>{
  if(!isSeeking)return;isSeeking=false;
- const t=setFromPointer(e.clientX);if(t!=null)activeAudio.currentTime=t;
+ const t=setFromPointer(e.clientX);if(t!=null)activeMedia.currentTime=t;
 });
 progress.addEventListener('pointercancel',()=>{isSeeking=false});
 
-/* ============================================================
-   미디어 이벤트 (두 오디오 요소 모두)
-============================================================ */
-for(const id of ['audio','audio2']){
- const el=$(id);
- el.addEventListener('timeupdate',()=>{
-  if(el===activeAudio){
-   updateProgress();
-   maybeCrossfade();
-  }
- });
- el.addEventListener('progress',()=>{if(el===activeAudio)updateProgress()});
- el.addEventListener('loadedmetadata',()=>{if(el===activeAudio)updateProgress()});
- el.addEventListener('durationchange',()=>{if(el===activeAudio)updateProgress()});
- el.addEventListener('ended',()=>{
-  // 교차 전환이 안 된 경우 fallback
-  if(el!==activeAudio)return;
-  savePlayerState();
-  // 짧은 곡이라 crossfade가 안 걸렸으면 여기서 다음 곡
-  if(preloadingForId && standbyAudio && standbyAudio.paused){
-   switchToStandby();
-  }else if(!switching){
-   nextTrack();
-  }
- });
- el.addEventListener('play',()=>{
-  if(el!==activeAudio)return;
-  $('play').textContent='⏸ 일시정지';
-  $('miniPlay').textContent='⏸';
-  requestWakeLock();
-  if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
- });
- el.addEventListener('pause',()=>{
-  if(el!==activeAudio)return;
-  $('play').textContent='▶ 재생';
-  $('miniPlay').textContent='▶';
-  if(!switching)releaseWakeLock();
-  if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
-  savePlayerState();
- });
- el.addEventListener('error',()=>{
-  if(el!==activeAudio)return;
-  console.warn('[media error]',el.error);
-  say('재생 오류: '+(el.error?.message||el.error?.code||'알 수 없음'));
- });
-}
+/* ========== 미디어 이벤트 ========== */
+$('audio').addEventListener('timeupdate',updateProgress);
+$('audio').addEventListener('progress',updateProgress);
+$('audio').addEventListener('loadedmetadata',()=>{updateProgress()});
+$('audio').addEventListener('durationchange',updateProgress);
 
-/* ============================================================
-   UI 이벤트
-============================================================ */
+$('audio').addEventListener('ended',()=>{
+ savePlayerState();
+ // ✅ 한 곡 반복은 loop 속성으로 처리 (ended가 안 옴)
+ // 여기 오면 다음 곡으로
+ next();
+});
+
+$('audio').addEventListener('play',()=>{
+ $('play').textContent='⏸ 일시정지';
+ $('miniPlay').textContent='⏸';
+ requestWakeLock();
+ if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
+});
+$('audio').addEventListener('pause',()=>{
+ $('play').textContent='▶ 재생';
+ $('miniPlay').textContent='▶';
+ releaseWakeLock();
+ if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
+ savePlayerState();
+});
+$('audio').addEventListener('error',()=>{
+ console.warn('[media error]',$('audio').error);
+ say('재생 오류: '+($('audio').error?.message||$('audio').error?.code||'알 수 없음'));
+});
+
+/* ========== UI 이벤트 ========== */
 $('picker').addEventListener('change',e=>addFiles([...e.target.files]));
 $('folderPicker').addEventListener('change',e=>addFiles([...e.target.files]));
 $('search').addEventListener('input',render);
 $('refresh').onclick=loadAll;
 $('play').onclick=playCurrent;
 $('miniPlay').onclick=playCurrent;
-$('next').onclick=nextTrack;
-$('prev').onclick=previousTrack;
+$('next').onclick=next;
+$('prev').onclick=previous;
 $('addPl').onclick=()=>{const inp=$('newPlName');const n=inp.value.trim();if(!n){say('이름을 입력하세요');return}createPlaylist(n);inp.value=''};
 $('plRename').onclick=()=>{if(activeTab!=='library'&&activeTab!=='fav')renamePlaylist(activeTab)};
 $('plDelete').onclick=()=>{if(activeTab!=='library'&&activeTab!=='fav')deletePlaylist(activeTab)};
 $('clear').onclick=async()=>{
  if(!confirm('저장된 음악·동영상을 모두 삭제할까요?'))return;
- stopAllMedia();current=-1;clearNowPlayingUI();
+ stopMedia();current=-1;clearNowPlayingUI();
  try{await clearTracks()}catch(e){}
  for(const pl of playlists)pl.trackIds=[];
  savePlaylistsToLS();
@@ -1285,7 +1051,7 @@ $('clear').onclick=async()=>{
 };
 $('volume').addEventListener('input',()=>{
  const v=parseFloat($('volume').value);
- for(const el of [$('audio'),$('audio2'),$('video')])el.volume=v;
+ for(const el of [$('audio'),$('video')])el.volume=v;
  $('mute').textContent=v===0?'🔇':(v<0.5?'🔉':'🔊');
  savePlayerState();
 });
@@ -1296,14 +1062,16 @@ $('mute').onclick=()=>{
 };
 $('rate').addEventListener('change',()=>{
  const r=parseFloat($('rate').value)||1;
- for(const el of [$('audio'),$('audio2'),$('video')])el.playbackRate=r;
+ for(const el of [$('audio'),$('video')])el.playbackRate=r;
  savePlayerState();
 });
 $('mode').addEventListener('change',()=>{
+ if(activeMedia){
+  // ✅ 한 곡 반복은 loop 속성으로 — ended 없이 반복되어 백그라운드에서 완벽 동작
+  activeMedia.loop=($('mode').value==='repeat-one');
+ }
  savePlayerState();
- preloadNextTrack();   // 모드 바뀌면 다음 곡 다시 미리 로딩
 });
-$('updateBtn').onclick=forceUpdate;
 
 /* 드래그 앤 드롭 */
 ['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{
@@ -1330,25 +1098,73 @@ document.addEventListener('keydown',e=>{
 });
 
 document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible'&&activeAudio&&!activeAudio.paused){
+ if(document.visibilityState==='visible'&&activeMedia&&!activeMedia.paused){
   requestWakeLock();
  }
 });
 
-window.addEventListener('beforeunload',()=>{
- savePlayerState();
-});
+window.addEventListener('beforeunload',()=>{savePlayerState()});
 window.addEventListener('pagehide',()=>{savePlayerState()});
 
-/* ============================================================
-   초기화
-============================================================ */
+/* ========== 버전/업데이트 UI ========== */
+function updateVersionUI(swInfo){
+ $('verBadge').textContent = APP_VERSION;
+ $('verInfo').textContent = `코드 ${APP_VERSION} · ${swInfo||'SW 확인 중…'}`;
+}
+async function refreshVersionInfo(){
+ updateVersionUI('SW 확인 중…');
+ if(!('serviceWorker' in navigator)){
+  updateVersionUI('SW 미지원');
+  return;
+ }
+ try{
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sw = reg && (reg.active || reg.waiting || reg.installing);
+  const swUrl = sw ? sw.scriptURL.split('/').pop() : '없음';
+  const controlled = !!navigator.serviceWorker.controller;
+  let cacheNames = '';
+  if('caches' in window){
+   try{
+    const names = await caches.keys();
+    cacheNames = names.filter(n=>n.startsWith('my-music-')).join(', ') || '캐시 없음';
+   }catch(_){}
+  }
+  updateVersionUI(`SW:${swUrl} ${controlled?'제어중':'미제어'} · ${cacheNames}`);
+ }catch(e){
+  updateVersionUI('SW 정보 오류');
+ }
+}
+async function forceUpdate(){
+ say('업데이트 확인 중…');
+ try{
+  if('serviceWorker' in navigator){
+   const reg = await navigator.serviceWorker.getRegistration();
+   if(reg){
+    await reg.update();
+    if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
+   }
+  }
+  if('caches' in window){
+   const names = await caches.keys();
+   for(const n of names){
+    if(n.startsWith('my-music-')) await caches.delete(n);
+   }
+  }
+  await refreshVersionInfo();
+  say('업데이트 확인 완료. 앱을 완전히 종료 후 다시 실행하세요.');
+ }catch(e){
+  say('업데이트 실패: '+(e.message||e));
+ }
+}
+$('updateBtn').onclick=forceUpdate;
+
+/* ========== 초기화 ========== */
 (async()=>{
  updateVersionUI('초기화 중…');
  try{
   db=await openDB();
   const v=parseFloat($('volume').value);
-  for(const el of [$('audio'),$('audio2'),$('video')])el.volume=v;
+  for(const el of [$('audio'),$('video')])el.volume=v;
   await requestPersistentStorage();
   await loadAll();
   restorePlayerSettings();
