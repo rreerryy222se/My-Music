@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-music-v2';
+const CACHE_NAME = 'my-music-v3';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
