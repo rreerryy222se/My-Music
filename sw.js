@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-music-v3';
+const CACHE_NAME = 'my-music-v4';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
@@ -13,6 +13,13 @@ self.addEventListener('activate', e => {
     )
   );
   self.clients.claim();
+});
+
+self.addEventListener('message', e => {
+  if(e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if(e.data && e.data.type === 'GET_VERSION' && e.source){
+    e.source.postMessage({type:'SW_VERSION', version: CACHE_NAME});
+  }
 });
 
 self.addEventListener('fetch', e => {
